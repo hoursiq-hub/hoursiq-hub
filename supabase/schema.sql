@@ -8,6 +8,7 @@ create table if not exists public.receipts (
   phone text not null default '',
   item_name text not null,
   quantity integer not null default 1 check (quantity > 0),
+  total_amount numeric(14,0) not null default 0 check (total_amount >= 0),
   amount numeric(14,0) not null check (amount >= 0),
   payment_method text not null default '',
   notes text not null default '',
@@ -16,6 +17,10 @@ create table if not exists public.receipts (
   updated_at timestamptz not null default now(),
   unique(owner_id, receipt_number)
 );
+
+-- Upgrade existing ledgers; previously, amount was the full receipt value.
+alter table public.receipts add column if not exists total_amount numeric(14,0) not null default 0 check (total_amount >= 0);
+update public.receipts set total_amount = amount where total_amount = 0 and amount > 0;
 
 alter table public.receipts enable row level security;
 
@@ -37,4 +42,3 @@ create policy "Users can delete their own receipts" on public.receipts
   for delete to authenticated using ((select auth.uid()) = owner_id);
 
 create index if not exists receipts_owner_date_idx on public.receipts(owner_id, receipt_date desc);
-
